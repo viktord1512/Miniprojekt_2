@@ -128,13 +128,34 @@ graf = Graf(grid)   # Laver en variabel der indeholder grafen baseret på gitter
 # ----------------------------------------------------
 # Funktion til at rekonstruere stien fra start til mål
 #-----------------------------------------------------
-
-
-
+def rekonstruer_sti(kommer_fra, start, mål):    # 
+    if mål not in kommer_fra:                   #
+        return None                             #
+    sti = []                                    #
+    aktuelle = mål                              #
+    while aktuelle != start:                    #
+        sti.append(aktuelle)                    #
+        aktuelle = kommer_fra[aktuelle]         #
+    sti.append(start)                           #
+    sti.reverse()                               #
+    return sti                                  #
 # --------------------------------------
 # A* som generator (ét skridt ad gangen)
 # --------------------------------------
+def aStar_skridt(graph, start, mål):        #
+    frontier = []                           # prioteskø for noder der skal udforskes
+    heapq.heappush(frontier, (0, 0, start)) #
+    kommer_fra = {start: None}              #
+    cost_so_far = {start: 0}                #
 
+    while frontier:                                 #
+        _, _, aktuelle = heapq.heappush(frontier)   #
+        yield aktuelle, kommer_fra, frontier        #
+
+    if aktuelle == mål: #               
+        return
+
+    for nxt in graph.neighbors(aktuelle):
 
 
 # ------

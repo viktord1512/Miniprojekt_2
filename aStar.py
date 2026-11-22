@@ -143,7 +143,7 @@ def rekonstruer_sti(kommer_fra, start, mål):    #
 # A* som generator (ét skridt ad gangen)
 # --------------------------------------
 def aStar_skridt(graph, start, mål):        #
-    frontier = []                           # prioteskø for noder der skal udforskes
+    frontier = []                           # Priotetskø for noder der skal udforskes
     heapq.heappush(frontier, (0, 0, start)) #
     kommer_fra = {start: None}              #
     cost_so_far = {start: 0}                #
@@ -155,7 +155,7 @@ def aStar_skridt(graph, start, mål):        #
     if aktuelle == mål: #               
         return
 
-    for nxt in graph.neighbors(aktuelle):
+    for nxt in graph.neighbors(aktuelle):   #
 
 
 # ------

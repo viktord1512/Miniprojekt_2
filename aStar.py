@@ -1,163 +1,162 @@
-import heapq
-from typing import Final
 import random
+from queue import PriorityQueue
 import pygame
 from perlin_noise import PerlinNoise
 
-# ------------------------
-# Laver klasser for terræn
-# ------------------------
-class Terræn:
-    def __init__(self, navn, bevægelsesomkostning):         #
-        self.navn = navn                                    #
-        self.bevægelsesomkostning = bevægelsesomkostning    #
+# terræn med en klasse og fire konstanter
+class Terrain:
+    def __init__(self, name, cost, color):
+        self.name = name
+        self.cost = cost
+        self.color = color
 
-class Græs:
-    def __init__(self):
-        super.__init__(self, "græs", 1)
+GRASS = Terrain("Grass", 1, (86, 170, 80))
+WATER = Terrain("Water", 2, (60, 120, 200))
+MOUNTAIN = Terrain("Mountain", 3, (130, 130, 130))
+LAVA = Terrain("Lava", None, (220, 60, 30))
+# gemmes som en konstant fordi det bruges mange steder
 
-class Vand:
-     def __init__(self):
-        super.__init__(self, "vand", 2)
 
-class Bjerg:
-    def __init__(self):
-        super.__init__(self, "bjerg", 3)
+# konfiguration
+WIDTH, HEIGHT = 50, 50
+CELL = 10
+PATH_COLOR = (160, 40, 200)
 
-class Lava:
-    def __init__(self):
-        super.__init__(self, "Lava", None)
-
-# -------------------------
-# Konstanterne for terrænet
-# -------------------------
-GRÆS: Final[Græs] = Græs()       # Konstanten GRÆS defineres ved at fastlåse dens værdi til klassen Græs
-VAND: Final[Vand] = Vand()       # Konstanten VAND defineres ved at fastlåse dens værdi til klassen Vand
-BJERG: Final[Bjerg] = Bjerg()     # Konstanten BJERG defineres ved at fastlåse dens værdi til klassen Bjerg
-LAVA: Final[Lava] = Lava()       # Konstanten LAVA defineres ved at fastlåse dens værdi til klassen Lava
-
-# --------------------
-# Størelsen for pygame
-# --------------------
-width, height = 50, 25    # Width og height har nu værdierne 50 og 25
-
-# -------------------
-# Bestemmelse af seed
-# -------------------
-seed = random(range(1, 100000))    # Seed bliver valgt imellem 1 og 100000
-print("Seed: ", seed)              # Den anvendte seed printes
-
-# ---------------------------
-# Bestemmelse af perlin noise
-# ---------------------------
-perlin_noise = PerlinNoise(octaves=2, seed=seed)           # Her bestemmes oktaven og seed i klassen PerlinNoise
-raw = []                                                   # Her laves listen for raw som kommer til at indeholde alle rækkerne
-for y in range(height):                                    # Der køres en løkke fra 0 til 25 for hver række i højden
-    række = []                                             # Her laves listen for række som kommmer til at indeholde værdierne for hver kolonne i rækken
-    for x in range(width):                                 # Der kæres en løkke fra 0 til 50 for hver kolonne i bredden
-        række.append(perlin_noise([x/width, y/height]))    # Igennem løkken gentages denne kode der beregner perlin noise for hver x og y
-    raw.append(række)                                      # Efter hver række tilføjes rækken til raw-listen
-
-# ------------------------------------------------------------------
-# Koden som bestemmer hvordan mappet ser ud ved brug af perlin noise
-# ------------------------------------------------------------------
-def terræn(value):
-    if value < 0.35:    # Hvis 0,35 er større end value bruges den næste linje kode
-        return Græs     # Koden retunerer klassen Græs, koden bruger denne information senere
-    
-    if value < 0.50:    # Hvis 0,5 er større end value bruges den næste linje kode
-        return Vand     # Koden retunerer klassen Vand, koden bruger denne information senere
-    
-    if value < 0.75:    # Hvis 0,75 er større end value bruges den næste linje kode
-        return Bjerg    # Koden retunerer klassen Bjerg, koden bruger denne information senere
-    else:
-        return Lava     # Hvis ingen af de ovenstående stykker kode blev anvendt, retuneres klassen Lava
-
-# ------------------------------------------
-# Mappet laves ud fra perlin noise værdierne
-# ------------------------------------------
-grid = []                                               # Her laves en liste der indeholder alle rækkerne af terrænklasser
-for række in raw:                                       # Koden går igennem hver række i raw-listen
-    terræn_række = [terræn(value) for value in række]   # Hver værdi i rækken konverteres til en terrænklasse
-    grid.append(terræn_række)                           # Terrænrækken tilføjes til grid-listen
-
-# ---------------------------------------------
-# Definer start- og slutpunkt for a* algoritmen
-# ---------------------------------------------
 start = (0, 0)
-slut = (width-1, height-1)
+goal = (WIDTH - 1, HEIGHT - 1)
 
-# --------------------------------------
-# Heurustik funktionen til a* algoritmen
-# --------------------------------------
-def heurustik(a, b):                            # Her laves heurustik funktionen hvor a og b er koordinaterne for to punkter på mappet
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])  # Her beregnes den manhattanske afstand mellem punkterne a og b
+# Generer kort med Perlin-støj
+def terrain(value):
+    if value < 0.0:
+        return WATER
+    elif value < 0.2:
+        return GRASS
+    elif value < 0.27:
+        return MOUNTAIN
+    else:
+        return LAVA
 
-# ------------------------------
-# Graf klassen for a* algoritmen
-# ------------------------------
-class Graf:
-    def __init__(self, gitter):                                         # Initialiserer klaseen Graf med et gitter som parameter
-        self.gitter = gitter                                            # Gemmer gitteret ned i en variable
+seed = random.randint(1, 100000)
+print("Seed:", seed)
+noise = PerlinNoise(octaves=10, seed=seed)
 
-    def inden_for_rammen(self, position):                               # Definerer metoden/funktionen hvor position tjekker om positionen er inden for gitterets rammer
-        x, y = position                                                 # Trækker x- og y-koordinaterne ud af position
-        return 0 <= x < len(self.grid[0]) and 0 <= y < len(self.grid)   # Tjekker om x- og y-koordinaterne er inden for gitterets rammer
+grid = []
+for y in range(HEIGHT):
+    row = []
+    for x in range(WIDTH):
+        row.append(terrain(noise([x / WIDTH, y / HEIGHT])))
+        # Støjen får x og y som tal mellem 0 og 1 og returnerer en værdi, der typisk ligger mellem -0,5 og 0,5
+    grid.append(row)
+    # Tilføj rækken til gitteret
 
-    def passable(self, position):                                       # Definerer metoden/funktionen hvor positionen tjekkes for om den er passabel
-        x, y = position                                                 # Gemmer x- og y-koordinaterne ud fra position
-        return self.grid[y][x].bevægelsesomkostning > 0                 # Linjen retunerer True hvis feltet på [x] og [y] kan betrædes og hvis ikke giver den False 
-    '''self.grid[y][x] henter koordinaterne for feltet'''
-    '''.bevægelsesomkostning er den pris det koster at bevæge sig ind op feltet'''
-    '''> 0 giver en boolsk værdi: True hvis omkostningen er større end 0, og False hvis den er mindre'''
+# A* og hjælpefunktioner
+def neighbors(position):
+    x, y = position
+    results = []
+    for nx, ny in [(x-1, y), (x+1, y), (x, y-1), (x, y+1)]:
+        # Naboen skal være inden for gitterets grænser
 
-    def naboer(self, position):                             # Finder naboerne til en given position i gitteret, som er inden for gitterets rammer og kan passeres 
-        x, y = position                                     # Trækker x- og y-koordinaterne ud af position
-        results = [(x+1, y), (x-1, y), (x, y+1), (x, y-1)]  # Liste der angiver de mulige naboer til positionen
-        results = filter(self.inden_for_rammen, results)    # Filtrerer de naboer væk som ikke er inden for gitterets rammer
-        results = filter(self.passable, results)            # Filtrerer de naboer der ikke kan passeres
-        return list(results)                                # Returnerer listen af gyldige naboer
+        if 0 <= nx < WIDTH and 0 <= ny < HEIGHT:
+        # tjekker om naboen er inden for gitteret
+            results.append((nx, ny))
+            # tilføjer naboen til resultaterne
+    return results
 
-    def cost(self, fra_node, til_node):                 # Finder hvad det koster at gå fra fra_node til til_node
-        x0, y0 = fra_node                               # Trækker x- og y-koordinaterne ud af fra_node
-        x1, y1 = til_node                               # Trækker x- og y-koordinaterne ud af til_node
-        return self.grid[y1][x1].bevægelsesomkostning   # Retunerer bevægelsesomkostningen for til_node
-
-graf = Graf(grid)   # Laver en variabel der indeholder grafen baseret på gitteret
-
-# ----------------------------------------------------
-# Funktion til at rekonstruere stien fra start til mål
-#-----------------------------------------------------
-def rekonstruer_sti(kommer_fra, start, mål):    # 
-    if mål not in kommer_fra:                   #
-        return None                             #
-    sti = []                                    #
-    aktuelle = mål                              #
-    while aktuelle != start:                    #
-        sti.append(aktuelle)                    #
-        aktuelle = kommer_fra[aktuelle]         #
-    sti.append(start)                           #
-    sti.reverse()                               #
-    return sti                                  #
-# --------------------------------------
-# A* som generator (ét skridt ad gangen)
-# --------------------------------------
-def aStar_skridt(graph, start, mål):        #
-    frontier = []                           # Priotetskø for noder der skal udforskes
-    heapq.heappush(frontier, (0, 0, start)) #
-    kommer_fra = {start: None}              #
-    cost_so_far = {start: 0}                #
-
-    while frontier:                                 #
-        _, _, aktuelle = heapq.heappush(frontier)   #
-        yield aktuelle, kommer_fra, frontier        #
-
-    if aktuelle == mål: #               
-        return
-
-    for nxt in graph.neighbors(aktuelle):   #
+# Heuristik for A* (Manhattan distance)
+def heuristic(a, b):
+    x1, y1 = a
+    x2, y2 = b
+    return abs(x1 - x2) + abs(y1 - y2)
 
 
-# ------
-# Pygame
-# ------
+# A* algoritmen
+def a_star(start, goal):
+    frontier = PriorityQueue()
+    frontier.put((0, start))
+    came_from = {start: None}
+    cost_so_far = {start: 0}
+
+    while not frontier.empty():
+    # while not gør at løkken kører så længe priotetskøen ikke er tom
+        _, current = frontier.get()
+        # henter det felt med lavest prioritet fra køen
+        # _ er prioteten men den bruges ikke her så den ignoreres med _
+        if current == goal:
+            break
+
+        for next in neighbors(current):
+        # next repræsenterer en nabo til current
+            movement_cost = grid[next[1]][next[0]].cost
+            if movement_cost is None:
+                continue
+
+            new_cost = cost_so_far[current] + movement_cost
+             # beregner den nye pris for at nå naboen next
+            '''cost_so_far[current] er prisen indtil nu, 
+            grid[next[1]][next[0]].cost er prisen for at gå ind på naboens felt'''
+
+            if next not in cost_so_far or new_cost < cost_so_far[next]:
+            # hvis naboen ikke er i cost_so_far eller vi har fundet en billigere vej til naboen, opdateres cost_so_far og came_from
+                cost_so_far[next] = new_cost
+                came_from[next] = current
+                
+                frontier.put((new_cost + heuristic(goal, next), next))
+                # tilføjer naboen til priotetskøen med den beregnede prioritet
+
+    return came_from, cost_so_far
+    # retunere came_from og cost_so_far så den kan bruges til at rekonstruere stien
+
+# Funktion til at rekonstruere stien fra came_from
+def reconstruct_path(came_from, start, goal):
+    if goal not in came_from:
+        return None
+
+    path = [goal]
+    while path[-1] != start:
+        path.append(came_from[path[-1]])
+    path.reverse()
+    return path
+
+# kører algoritmen
+came_from, cost_so_far = a_star(start, goal)
+path = reconstruct_path(came_from, start, goal)
+
+if path is None:
+    print("Ingen sti fundet")
+else:
+    print("Sti fundet, skridt:", len(path) - 1, "samlet omkostning:", cost_so_far[goal])
+
+
+# Tegner med pygame
+pygame.init()
+screen = pygame.display.set_mode((WIDTH * CELL, HEIGHT * CELL))
+pygame.display.set_caption("A* Pathfinding")
+
+# funktion til at tegne hele gridet og stien
+def draw_cell(pos, color):
+    pygame.draw.rect(screen, color, (pos[0] * CELL, pos[1] * CELL, CELL, CELL))
+    # Tegner et enkelt felt på skærmen med den angivne farve
+
+# funktion til at tegne hele gridet og stien
+def draw_cell(pos, color):
+    pygame.draw.rect(screen, color, (pos[0] * CELL, pos[1] * CELL, CELL, CELL))
+    # Tegner hvert felt i gridet med dets farve
+
+for y in range(HEIGHT):
+# Tegner hele gridet ved at iterere over alle felter
+    for x in range(WIDTH):
+        draw_cell((x, y), grid[y][x].color)
+
+for position in path or []:
+        draw_cell(position, PATH_COLOR)
+
+draw_cell(start, (0, 0, 0))
+draw_cell(goal, (0, 0, 0))
+pygame.display.flip()
+
+running = True
+while running:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+pygame.quit()
